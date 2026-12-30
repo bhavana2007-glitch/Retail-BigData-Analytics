@@ -1,0 +1,150 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Retail Sales Analytics | Hadoop</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6fb;color:#172033;
+font-family:Arial,sans-serif}
+header{background:#14213d;color:white;padding:28px 6%}
+header h1{margin:0 0 8px;font-size:28px}
+header p{margin:0;color:#cbd5e1}
+main{max-width:1250px;margin:auto;padding:28px 5%}
+h2{margin-top:32px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}
+.card,.panel{background:white;border-radius:14px;padding:22px;
+box-shadow:0 3px 15px #1720330d}
+.card small{color:#64748b}
+.card h2{margin:12px 0 0;color:#2563eb;font-size:24px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+.panel{margin-top:18px;min-width:0}
+canvas{max-height:300px}
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+.gallery img{width:100%;border-radius:10px;margin-top:12px}
+footer{text-align:center;color:#64748b;padding:30px}
+.status{color:#15803d;font-weight:bold}
+</style>
+</head>
+<body>
+<header>
+<h1>Retail Sales Analytics Dashboard</h1>
+<p>Big Data Analysis using Hadoop MapReduce and Python</p>
+<p class="status">● Hadoop analysis results</p>
+</header>
+
+<main>
+<h2>Sales Overview</h2>
+<section class="cards">
+<div class="card"><small>Total Revenue</small><h2 id="revenue">Loading...</h2></div>
+<div class="card"><small>Product Categories</small><h2 id="categories">-</h2></div>
+<div class="card"><small>Products Analysed</small><h2 id="products">-</h2></div>
+<div class="card"><small>Stores Analysed</small><h2 id="stores">-</h2></div>
+<div class="card"><small>Days Analysed</small><h2 id="days">-</h2></div>
+</section>
+
+<h2>Interactive Sales Analysis</h2>
+<section class="charts">
+<div class="panel"><h3>Category-wise Revenue</h3><canvas id="categoryChart"></canvas></div>
+<div class="panel"><h3>Daily Revenue</h3><canvas id="dailyChart"></canvas></div>
+<div class="panel"><h3>Hourly Revenue</h3><canvas id="hourlyChart"></canvas></div>
+<div class="panel"><h3>Top 10 Products</h3><canvas id="productChart"></canvas></div>
+<div class="panel"><h3>Top 10 Stores</h3><canvas id="storeChart"></canvas></div>
+</section>
+
+<h2>Generated Hadoop Visualizations</h2>
+<section class="gallery">
+<div class="panel"><h3>Category Sales</h3><img src="graphs/category_sales.png" alt="Category sales"></div>
+<div class="panel"><h3>Daily Sales</h3><img src="graphs/daily_sales.png" alt="Daily sales"></div>
+<div class="panel"><h3>Hourly Sales</h3><img src="graphs/hourly_sales.png" alt="Hourly sales"></div>
+<div class="panel"><h3>Top Products</h3><img src="graphs/top_products.png" alt="Top products"></div>
+<div class="panel"><h3>Top Stores</h3><img src="graphs/top_stores.png" alt="Top stores"></div>
+</section>
+</main>
+
+<footer>
+Retail Big Data Analytics Project | Hadoop MapReduce
+</footer>
+
+<script>
+async function loadCSV(file){
+ const response=await fetch("data/"+file);
+ if(!response.ok) throw new Error("Cannot load "+file);
+ const lines=(await response.text()).trim().split(/\r?\n/);
+ const headers=lines[0].split(",");
+ return lines.slice(1).filter(Boolean).map(line=>{
+   const values=line.split(",");
+   return Object.fromEntries(headers.map((h,i)=>[h,values[i]]));
+ });
+}
+
+const money=value=>"₹"+Number(value).toLocaleString("en-IN",
+ {maximumFractionDigits:0});
+
+function chart(id,type,labels,data,label,color){
+ new Chart(document.getElementById(id),{
+  type,
+  data:{labels,datasets:[{label,data,
+  backgroundColor:color,borderColor:"#2563eb",
+  borderWidth:2,borderRadius:5}]},
+  options:{responsive:true,maintainAspectRatio:true,
+  plugins:{legend:{display:type!=="bar"}},
+  scales:{y:{beginAtZero:true}}}
+ });
+}
+
+async function start(){
+ try{
+ const [category,product,store,daily,hourly]=await Promise.all([
+  loadCSV("category_sales.csv"),
+  loadCSV("product_sales.csv"),
+  loadCSV("store_sales.csv"),
+  loadCSV("daily_sales.csv"),
+  loadCSV("hourly_sales.csv")
+ ]);
+
+ const total=category.reduce((sum,r)=>sum+Number(r.Revenue),0);
+ document.getElementById("revenue").textContent=money(total);
+ document.getElementById("categories").textContent=category.length;
+ document.getElementById("products").textContent=product.length;
+ document.getElementById("stores").textContent=store.length;
+ document.getElementById("days").textContent=daily.length;
+
+ chart("categoryChart","doughnut",
+ category.map(r=>r.Category),category.map(r=>Number(r.Revenue)),
+ "Revenue",["#2563eb","#7c3aed","#0891b2","#ea580c","#16a34a"]);
+
+ chart("dailyChart","line",
+ daily.map(r=>r.Date),daily.map(r=>Number(r.Revenue)),
+ "Revenue","#2563eb");
+
+ chart("hourlyChart","bar",
+ hourly.map(r=>r.Hour),hourly.map(r=>Number(r.Revenue)),
+ "Revenue","#0891b2");
+
+ const topProducts=[...product].sort((a,b)=>
+ Number(b.Revenue)-Number(a.Revenue)).slice(0,10);
+ chart("productChart","bar",
+ topProducts.map(r=>r.Product),topProducts.map(r=>Number(r.Revenue)),
+ "Revenue","#7c3aed");
+
+ const topStores=[...store].sort((a,b)=>
+ Number(b.Revenue)-Number(a.Revenue)).slice(0,10);
+ chart("storeChart","bar",
+ topStores.map(r=>r["Store ID"]),topStores.map(r=>Number(r.Revenue)),
+ "Revenue","#ea580c");
+
+ }catch(error){
+ document.querySelector("main").innerHTML=
+ "<h2>Dashboard loading error</h2><p>"+error.message+
+ "</p><p>Check that the data CSV files are present in the data folder.</p>";
+ console.error(error);
+ }
+}
+start();
+</script>
+</body>
+</html>
